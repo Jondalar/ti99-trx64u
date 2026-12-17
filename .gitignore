@@ -1,0 +1,4 @@
+build/
+*.cor
+*.bit
+__pycache__/
