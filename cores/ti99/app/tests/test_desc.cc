@@ -362,8 +362,8 @@ int main(int, char **argv)
         }
     }
 
-    // the real core: Reset and Reload ROMs first, asking nothing, then the media's tasks (two of them ask for a name); four settings
-    CHECK(ti99_desc.ntasks == 10 && !ti99_desc.tasks[0].ask && !ti99_desc.tasks[1].ask && ti99_desc.nsettings == 4);
+    // the real core: Reset and Reload ROMs first, asking nothing, then the media's tasks (two of them ask for a name), Map buttons x2; six settings
+    CHECK(ti99_desc.ntasks == 12 && !ti99_desc.tasks[0].ask && !ti99_desc.tasks[1].ask && ti99_desc.nsettings == 6);   // + Map buttons pad 1/2; + Pad map, Video system
     CHECK(ti99_desc.tasks[4].ask && ti99_desc.tasks[8].ask && ti99_desc.tasks[8].pick_dir);
     // golden menu lists
     golden(&ti99_desc, "ti99");

@@ -8,6 +8,8 @@
 //   0A3 WBHI   upper byte of the 24-bit wishbone address behind the 64 KB ROM aperture (ti99_win)
 //   0A4 STATUS b0 machine in reset, b1 held
 //   0B0-0B9 diagnostics, read only, 16 bit little endian: PC, ST, WP, GROM address, VDP address
+//   0F4-0F5 PAD1, 0F6-0F7 PAD2  RW  the USB pad of player 1 / 2 (the app's pad service), low byte first, the high byte commits:
+//                    b0 up, b1 down, b2 left, b3 right, b4 fire (1 = pressed)
 //   0A8-0A9 FRAMES   0C0 FB_LATEST   0C1 FRAME_SEQ   0C2-0C3 FB_OVERRUNS   0C4-0C7 FB_BASE (0x01D00000)   0C8-0CB FB_STRIDE (0x00100000)
 `timescale 1ns / 1ps
 module ti99_regs (
@@ -28,6 +30,7 @@ module ti99_regs (
     output wire [7:0]  wbhi,
     output wire [7:0]  wbadd,
     output wire [31:0] fb_base, fb_stride,
+    output wire [15:0] pad1, pad2,
     input  wire [7:0]  status,
     input  wire [15:0] frames,
     input  wire [7:0]  fb_latest, fb_seq,
@@ -59,10 +62,14 @@ module ti99_regs (
     localparam [11:0] R_VIDEO_FB_OVERRUNS = 12'h0C2;
     localparam [11:0] R_VIDEO_FB_BASE = 12'h0C4;
     localparam [11:0] R_VIDEO_FB_STRIDE = 12'h0C8;
+    localparam [11:0] R_PAD_PAD1 = 12'h0F4;
+    localparam [11:0] R_PAD_PAD2 = 12'h0F6;
     // <<< generated
     reg [7:0]  ctrl_r = 8'h00, cfg_r = 8'h0C, wbhi_r = 8'h00, wbadd_r = 8'h00, irq_en = 8'h00, cause = 8'h00, q = 8'h00;
     reg [31:0] base_r = 32'h01D00000, stride_r = 32'h00100000;
     reg        q_p6 = 1'b0, ack_r = 1'b0;
+    reg [7:0]  pad1_lo = 8'd0, pad2_lo = 8'd0;
+    reg [15:0] pad1_r = 16'd0, pad2_r = 16'd0;
     reg [15:0] f_a = 0, f_b = 0, f_q = 0, o_a = 0, o_b = 0, o_q = 0;
     reg [15:0] pc_a = 0, pc_b = 0, pc_q = 0, st_a = 0, st_b = 0, st_q = 0, wp_a = 0, wp_b = 0, wp_q = 0, ga_a = 0, ga_b = 0, ga_q = 0, va_a = 0, va_b = 0, va_q = 0;
     reg [7:0]  s_a = 0, s_b = 0, s_q = 0, l_a = 0, l_b = 0, l_q = 0, n_a = 0, n_b = 0, n_q = 0;
@@ -76,6 +83,7 @@ module ti99_regs (
     assign px_re = (page == 4'h6 && !win) ? re : 1'b0;
     assign ctrl = ctrl_r; assign cfg = cfg_r; assign wbhi = wbhi_r; assign wbadd = wbadd_r;
     assign fb_base = base_r; assign fb_stride = stride_r;
+    assign pad1 = pad1_r; assign pad2 = pad2_r;
     assign ack = ack_r;
     assign irq = |(irq_en & cause);
     assign rdata = q_p6 ? px_rdata : q;
@@ -110,6 +118,10 @@ module ti99_regs (
                 R_VIDEO_FB_STRIDE + 12'd1: stride_r[15:8] <= wdata;
                 R_VIDEO_FB_STRIDE + 12'd2: stride_r[23:16]<= wdata;
                 R_VIDEO_FB_STRIDE + 12'd3: stride_r[31:24]<= wdata;
+                R_PAD_PAD1: pad1_lo <= wdata;
+                R_PAD_PAD1 + 12'd1: pad1_r <= {wdata, pad1_lo};
+                R_PAD_PAD2: pad2_lo <= wdata;
+                R_PAD_PAD2 + 12'd1: pad2_r <= {wdata, pad2_lo};
                 default: ;
             endcase
         end
@@ -131,6 +143,7 @@ module ti99_regs (
                 R_VIDEO_FB_LATEST: q <= l_q; R_VIDEO_FRAME_SEQ: q <= n_q; R_VIDEO_FB_OVERRUNS: q <= o_q[7:0]; R_VIDEO_FB_OVERRUNS + 12'd1: q <= o_q[15:8];
                 R_VIDEO_FB_BASE: q <= base_r[7:0];  R_VIDEO_FB_BASE + 12'd1: q <= base_r[15:8];  R_VIDEO_FB_BASE + 12'd2: q <= base_r[23:16]; R_VIDEO_FB_BASE + 12'd3: q <= base_r[31:24];
                 R_VIDEO_FB_STRIDE: q <= stride_r[7:0]; R_VIDEO_FB_STRIDE + 12'd1: q <= stride_r[15:8]; R_VIDEO_FB_STRIDE + 12'd2: q <= stride_r[23:16]; R_VIDEO_FB_STRIDE + 12'd3: q <= stride_r[31:24];
+                R_PAD_PAD1: q <= pad1_r[7:0]; R_PAD_PAD1 + 12'd1: q <= pad1_r[15:8]; R_PAD_PAD2: q <= pad2_r[7:0]; R_PAD_PAD2 + 12'd1: q <= pad2_r[15:8];
                 default: ;
             endcase
         end

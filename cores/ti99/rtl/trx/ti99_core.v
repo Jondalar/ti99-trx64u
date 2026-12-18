@@ -106,7 +106,17 @@ module ti99_core (
     // ---------------------------------------------------------------- keyboard and joysticks
     wire [0:47] key_state;
     wire [0:4]  tj1, tj2;
-    ti99_keys kb (.keys(keys), .restore(restore), .joy1(joy1), .joy2(joy2), .key_state(key_state), .tj1(tj1), .tj2(tj2));
+    // the USB pads (PAD1 / PAD2 of ti99_regs, cpu_clk; the app's pad service): two flops into sys_clk, taken when two samples agree (a word never changes
+    // inside one register write's few clocks), b4:0 in the C64 joystick's order, ORed with the C64 port of the same number (before "Joystick ports" swaps them)
+    wire [15:0] r_pad1, r_pad2;
+    (* ASYNC_REG = "TRUE" *) reg [9:0] pad_s1 = 10'd0, pad_s2 = 10'd0;
+    reg [9:0] pad_q = 10'd0;
+    always @(posedge sys_clk) begin
+        pad_s1 <= {r_pad2[4:0], r_pad1[4:0]};
+        pad_s2 <= pad_s1;
+        if (pad_s1 == pad_s2) pad_q <= pad_s2;
+    end
+    ti99_keys kb (.keys(keys), .restore(restore), .joy1(joy1 | pad_q[4:0]), .joy2(joy2 | pad_q[9:5]), .key_state(key_state), .tj1(tj1), .tj2(tj2));
 
     // ---------------------------------------------------------------- the machine
     wire        vdp_clk_en, vdp_hsync, vdp_vsync, vdp_cburst, vdp_color_en, vdp_extvideo;
@@ -217,23 +227,42 @@ module ti99_core (
 
     // ---------------------------------------------------------------- audio: the machine's 16 bit sample averaged over 656 sys_clk (48 kHz), handed to mclk by a toggle
     reg signed [25:0] aacc = 26'sd0, aavg = 26'sd0;
-    reg [9:0] acnt = 10'd0; reg atgl = 1'b0;
+    reg [9:0] acnt = 10'd0;
     always @(posedge sys_clk) begin
         if (acnt == 10'd655) begin
             acnt <= 10'd0;
             aavg <= hold ? 26'sd0 : aacc + $signed(audio_out);
             aacc <= 26'sd0;
-            atgl <= ~atgl;
         end else begin
             acnt <= acnt + 10'd1;
             aacc <= aacc + $signed(audio_out);
         end
     end
+    // The sound chip's channels add 0..8191 each (unipolar, tms9919_sgc): one tone at full volume was 1/16 of full scale with the old >>> 2. Now the
+    // DC is taken out (a leaky average, time constant 1024 samples = 21 ms, about 7.5 Hz) and the rest goes out at x4 the old level (+12 dB), saturated
+    // to 24 bit: one full tone is +-2.7 M of +-8.4 M, two at full volume reach full scale. Computed at each 48 kHz sample (sys_clk, astb).
+    reg        astb = 1'b0, astb2 = 1'b0, otgl = 1'b0;
+    reg signed [36:0] dc_acc = 37'sd0;                              // the DC estimate x 1024
+    reg signed [27:0] hp = 28'sd0;
+    reg signed [23:0] aout = 24'sd0;
+    wire signed [26:0] dc = dc_acc >>> 10;
+    always @(posedge sys_clk) begin
+        astb <= acnt == 10'd655;
+        astb2 <= astb;
+        if (astb) begin
+            dc_acc <= dc_acc + ($signed({aavg[25], aavg}) - dc);
+            hp <= $signed({{2{aavg[25]}}, aavg}) - $signed({dc[26], dc});
+        end
+        if (astb2) begin                                            // the new sample, then the toggle that hands it to mclk (aout is stable for 656 clocks)
+            aout <= (hp > 28'sd8388607) ? 24'sd8388607 : (hp < -28'sd8388608) ? -24'sd8388608 : hp[23:0];
+            otgl <= ~otgl;
+        end
+    end
     (* ASYNC_REG = "TRUE" *) reg [2:0] at_s = 3'b000;
     reg signed [23:0] smp = 24'sd0;
     always @(posedge mclk) begin
-        at_s <= {at_s[1:0], atgl};
-        if (at_s[2] != at_s[1]) smp <= aavg >>> 2;                  // +-32768 * 656 / 4 = +-5.4 M of +-8.4 M
+        at_s <= {at_s[1:0], otgl};
+        if (at_s[2] != at_s[1]) smp <= aout;                        // otgl flips with the write of aout, so aout is settled when the toggle arrives
     end
     assign audio_l = smp;
     assign audio_r = smp;
@@ -244,7 +273,7 @@ module ti99_core (
         .clk(cpu_clk), .we(cw_we), .re(cw_re), .addr(cw_addr), .wdata(cw_wdata), .rdata(cw_rdata), .ack(cw_ack), .irq(cw_irq),
         .build(build), .ddr_cal(ddr_cal), .px_we(px_we), .px_re(px_re), .px_rdata(px_rdata),
         .ev_vsync(px_ev_vsync), .ev_flip(px_ev_flip), .ev_frame(ev_frame),
-        .ctrl(ctrl), .cfg(cfg), .wbhi(wbhi), .wbadd(wbadd), .fb_base(fb_base), .fb_stride(fb_stride),
+        .ctrl(ctrl), .cfg(cfg), .wbhi(wbhi), .wbadd(wbadd), .fb_base(fb_base), .fb_stride(fb_stride), .pad1(r_pad1), .pad2(r_pad2),
         .status(status), .frames(frames), .fb_latest(fb_latest), .fb_seq(fb_seq), .fb_over(fb_over),
         .dbg_pc(dbg_pc), .dbg_st(dbg_st), .dbg_wp(dbg_wp), .dbg_ga(dbg_ga), .dbg_va({2'b00, dbg_va})
     );

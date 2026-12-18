@@ -11,7 +11,11 @@ TI-99/4A F1/home 9 fixed:11:Load config...
 TI-99/4A F5/settings 0 set:32K RAM card
 TI-99/4A F5/settings 1 set:CPU speed
 TI-99/4A F5/settings 2 set:Disk controller
+TI-99/4A F5/video 0 set:Video system
 TI-99/4A F5/input 0 set:Joystick ports
+TI-99/4A F5/input 1 set:Pad map
+TI-99/4A F5/input 2 task:Map buttons, pad 1
+TI-99/4A F5/input 3 task:Map buttons, pad 2
 TI-99/4A F8/expert 0 fixed:13:Actions
 TI-99/4A F8/expert 1 fixed:6:Restart core
 TI-99/4A F8/expert 2 fixed:7:Return to host menu

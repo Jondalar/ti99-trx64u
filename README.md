@@ -23,7 +23,8 @@ No ROM is in this repository or in the `.cor`. Put your own in `/cores/ti99/roms
 - Cartridges `.rpk` (MAME), `.m99` (MiSTer) and `.bin` sets, up to 2 MB of ROM (FinalGROM-sized images), kept in DDR2 behind a 4 KB cache.
 - Disk drives DSK1-DSK3: V9T9 `.dsk` images (90-360 KB), read and write; "Create blank TI disk".
 - Cassette CS1: plays `.tap` and `.wav`; `SAVE CS1` is recorded and "Tape: Save recording" writes a `.tap`.
-- The machine's clocks follow the host's System Mode (PAL, NTSC, PAL-60, NTSC-50).
+- Video system setting: NTSC (60 Hz, default) or PAL (50 Hz) on HDMI; the A/V port's menu is 60 Hz either way.
+- Joysticks: the C64U's two DB9 ports and USB pads (Xbox-style; "Pad map", "Map buttons" in the Input tab).
 
 Known limits: cartridges over 2 MB are refused; no GROM-emulating boards (`gromemu`), nothing written back to a cartridge's flash; no F18A;
 "CPU speed: Fast" breaks tape loading and saving.

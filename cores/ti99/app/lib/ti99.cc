@@ -12,6 +12,8 @@
 #include "desc.h"
 #include "cores.h"
 #include "ti99_regs.h"
+#include "pad.h"
+#include "picture.h"
 #include "engines.h"
 
 // ---- ROMs: the console ROM (two files, high and low bytes) and GROM 0..2, as MAME's ti99_4a set names them ---------------------------------------
@@ -69,12 +71,33 @@ static const RegBind b_turbo = { TI99_CFG, 0, 1, 0 };
 static const RegBind b_swap  = { TI99_CFG, 1, 1, 0 };
 static const RegBind b_ram   = { TI99_CFG, 2, 1, 0 };
 static const RegBind b_fdc   = { TI99_CFG, 3, 1, 0 };
-static const Setting settings[4] = {
+// "Pad map" (the USB pads, below) and "Video system" are appended after the four switches, so stored values keep their meaning.
+// "Video system" (large core, rix-multicore-management notes/large-core-60hz-menu-recipe.md, as Coleco / Defender / Vectrex): NTSC (60 Hz) or PAL (50 Hz)
+// through picture_set_system only. The host starts a large core at PAL 50 Hz, so without it HDMI runs at 50 Hz and the Picture list offers 50 Hz rows
+// only. No C64_VIDEOFORMAT write: that would move sys_clk (mode_ctl) and with it the HDMI reference; the machine's clock enables (clkgen_nco) stay those
+// of the System Mode in force. The A/V port's menu is 60 Hz either way (the idle raster is a fixed 504 x 262). Default NTSC (the console's VDP is the NTSC part).
+static const char *const padmap_names[] = { "Default", "Custom" };
+static const char *const vsys_names[] = { "NTSC (60 Hz)", "PAL (50 Hz)" };
+static const Setting settings[6] = {
     { "32K RAM card", onoff_names, 2, 1, WHEN_RESET, 0, &b_ram },
     { "CPU speed", cpu_names, 2, 0, WHEN_LIVE, 0, &b_turbo },
     { "Joystick ports", joy_names, 2, 0, WHEN_LIVE, 0, &b_swap, 0, "input" },        // T273: the joystick row of every core, in the Input tab
     { "Disk controller", onoff_names, 2, 1, WHEN_RESET, 0, &b_fdc },                  // CFG b3 (reset value 0x0C with the 32K card): Mega99's TI disk controller card
+    { "Pad map", padmap_names, 2, 0, WHEN_LIVE, "pad.set_map", 0, 0, "input" },
+    { "Video system", vsys_names, 2, 0, WHEN_LIVE, "ti99.set_system", 0, 0, "video" },
 };
+static const ArgSpec int01_arg[] = { ARG_INT("value", 0, 1) };
+static int op_set_system(CoreCtx *c, const OpArgs &a, OpOut &)
+{
+    picture_set_system(c, a.i(0) == 1 ? VID_SYS_PAL50 : VID_SYS_NTSC60);   // no C64_VIDEOFORMAT write: the System Mode (sys_clk) stays as it is
+    return OPE_OK;
+}
+
+// ---- the USB pads (pad.h): bit n of TI99_PAD1 / TI99_PAD2 = pad_names[n], in the C64 joystick's order (ti99_core.v ORs it with the C64 port of the same
+// number). Default map: the stick or D-pad, A fire; Map buttons can put fire on any other button.
+static const char *const pad_names[5] = { "Up", "Down", "Left", "Right", "Fire" };
+static const uint8_t pad_def[5] = { PAD_SRC_UP, PAD_SRC_DOWN, PAD_SRC_LEFT, PAD_SRC_RIGHT, PAD_D3_BOTTOM };
+static const PadSpec pad_spec = { { TI99_PAD1, TI99_PAD2 }, 5, pad_names, pad_def };
 
 // ---- the media: three disk drives, the cassette, the cartridge ---------------------------------------------------------------------------------
 // Everything reaches the machine through the ROM aperture's wishbone window (TI99_WBHI / TI99_WBADD), as Mega99's service processor does through its own
@@ -842,6 +865,7 @@ static int op_service(CoreCtx *c, const OpArgs &, OpOut &o)
     if (any && disk_service(c, st)) o.more = true;
     tape_fill(c, st);
     rec_service(c, st);
+    pad_pace(c);                                  // the USB pads (the pad service writes TI99_PAD1 / TI99_PAD2)
     uint32_t now = c->io->now_ms();
     for (int i = 0; i < NDRIVES; i++)
         if (st->d[i].dirty && now - st->d[i].last_ms >= 1000) disk_sync(c, st->d[i]);
@@ -910,6 +934,8 @@ static const Task tasks[] = {
     { "Eject DSK3", "ti99.eject", drive2, 1, false },
     { "Create blank TI disk", "ti99.new_disk", name_text, 1, false, "Name of the new DSK", "ti99.disk.suggest", true },
     { "Remove cartridge", "ti99.cart_remove", 0, 0, true },
+    { "Map buttons, pad 1", "menu.pad_map_1", 0, 0, false, 0, 0, false, 0, "input" },
+    { "Map buttons, pad 2", "menu.pad_map_2", 0, 0, false, 0, 0, false, 0, "input" },
 };
 
 static const FileAction disk_actions[] = {
@@ -935,7 +961,7 @@ static const MediaSlot media[] = {
 };
 
 // Three disk drives and a cassette recorder; no SIO, no IEC, no C64 cartridge port: a library of another machine's media is refused here.
-static const char *const caps[] = { "floppy", "tape" };
+static const char *const caps[] = { "floppy", "tape", "pad" };
 
 // ---- control ------------------------------------------------------------------------------------------------------------------------------------
 static int ti99_init(CoreCtx *c, char *, int)
@@ -975,6 +1001,7 @@ static void ti99_register(OpRegistry &r)
     r.add_op("ti99.cart", cart_args, 1, op_cart);
     r.add_op("ti99.cart_remove", 0, 0, op_cart_remove);
     r.add_op("ti99.service", 0, 0, op_service);
+    r.add_op("ti99.set_system", int01_arg, 1, op_set_system);
     r.add_state("ti99.dsk1.image", dsk1_name);
     r.add_state("ti99.dsk2.image", dsk2_name);
     r.add_state("ti99.dsk3.image", dsk3_name);
@@ -1001,7 +1028,7 @@ const CoreDesc ti99_desc = {
     "TI-99/4A Settings",
     1,
     roms, 7,
-    settings, 4,
+    settings, 6,
     tasks, (int)(sizeof(tasks) / sizeof(tasks[0])),
     filetypes, (int)(sizeof(filetypes) / sizeof(filetypes[0])),   // .dsk (DSK1-3), .tap / .wav (CS1), .bin / .rpk / .m99 (cartridges)
     media, (int)(sizeof(media) / sizeof(media[0])),
@@ -1010,10 +1037,10 @@ const CoreDesc ti99_desc = {
     { 280, 240, 3, 540, 180, TI99_FB_ADDR, TI99_FB_STRIDE_BYTES, 4, TI99_FB_LATEST, TI99_FRAME_SEQ, TI99_FB_BASE, TI99_FB_STRIDE },
     { TI99_STATUS, TI99_ST_HELD, 200 },
     ti99_init, ti99_release, 0, 20,
-    "ti99.service", 10, true,                  // the disk controller's sector requests, the tape's ring and recorder
+    "ti99.service", 10, true,                  // the disk controller's sector requests, the tape's ring and recorder, the USB pads
     0, 0,
     ti99_register,
-    caps, 2,                                   // floppy, tape
+    caps, 3,                                   // floppy, tape, pad
     false, false, 0, 0, 0, 0, 0, 0, 0,
     0,                                         // type script
     0,                                         // run
@@ -1022,7 +1049,7 @@ const CoreDesc ti99_desc = {
     0, 0,                                      // menu_rec, menu_rec_n
     0,                                         // core_id
     report_regs, (int)(sizeof(report_regs) / sizeof(report_regs[0])),
-    0, false, 0, 0, false,                     // rawkeys, own_volume, pad, live_ms, menu_first
+    0, false, &pad_spec, 0, false,             // rawkeys, own_volume, pad, live_ms, menu_first
     ti99_media_flush, ti99_media_pending,      // T180 D4: the disks' writes are synced
     &mount_slots,                              // T180 D2, D5: DSK1, DSK2, DSK3, Tape
     &hk_typing,                                // the default hotkey map (hk_defaults.h): C= + CTRL, CTRL is a TI typing key (T280 D5)

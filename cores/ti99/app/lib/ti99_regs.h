@@ -25,6 +25,8 @@
 #define TI99_VDP_ADDR   TI99_OFS(DRV_probe_vdp_addr_ADDR)
 #define TI99_FB_BASE    TI99_OFS(DRV_video_fb_base_ADDR)        // 32 bit, DDR2 byte address of buffer 0
 #define TI99_FB_STRIDE  TI99_OFS(DRV_video_fb_stride_ADDR)      // 32 bit
+#define TI99_PAD1       TI99_OFS(DRV_pad_pad1_ADDR)             // the USB pad of player 1 / 2 (the pad service), 16 bit, low byte first, the high byte commits:
+#define TI99_PAD2       TI99_OFS(DRV_pad_pad2_ADDR)             // b0 up, b1 down, b2 left, b3 right, b4 fire
 
 // the picture: four buffers of 280 x 240 RGB565 (ti99_pixw) at the reset values of FB_BASE / FB_STRIDE, the states "reset" of those two properties
 #define TI99_FB_ADDR         DRV_video_fb_base_reset

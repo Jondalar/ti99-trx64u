@@ -233,3 +233,22 @@ size = 0xc
     [[block.property.state]]
     name = "reset"
     value = 0x00100000
+
+# 0F4-0F7: the USB pad of player 1 and 2 (the app's pad service, coreapp/src/pad.h), 16 bit each, low byte first, the high byte commits; bit 0 up, 1 down,
+# 2 left, 3 right, 4 fire (1 = pressed; ORed with the C64 joystick of the same port in ti99_core.v); 5..15 unused
+[[block]]
+name = "pad"
+module = "ti99_regs"
+owner = "core"
+address = 0x101a00f4
+size = 0x4
+  [[block.property]]
+  name = "pad1"
+  offset = 0x0
+  width = 16
+  dir = "rw"
+  [[block.property]]
+  name = "pad2"
+  offset = 0x2
+  width = 16
+  dir = "rw"

@@ -16,7 +16,7 @@ reset_ms = 20
 service_op = "ti99.service"
 service_period_ms = 10
 poll_when_frozen = true
-caps = ["floppy", "tape"]
+caps = ["floppy", "tape", "pad"]
 
 # 280 x 240 shown 3 x 3 (840 x 720, the generic application allows 1..3; the Scale setting of the video service fits or fills the screen from there), centred on 1920 x 1080;
 # the buffers are the core's reset values of FB_BASE / FB_STRIDE
@@ -118,6 +118,21 @@ default = 1
 when = "reset"
 reg_bind = { reg = "machine.cfg", shift = 3, mask = 1 }
 
+# the USB pads (the [pad] section below); appended after the four switches so stored values keep their meaning
+[[core_setting]]
+key = "Pad map"
+group = "input"
+values = ["Default", "Custom"]
+apply = "pad.set_map"
+
+# large core: NTSC 60 / PAL 50 HDMI through picture_set_system only (ti99.cc op_set_system); rix-multicore-management notes/large-core-60hz-menu-recipe.md
+[[core_setting]]
+key = "Video system"
+group = "video"
+values = ["NTSC (60 Hz)", "PAL (50 Hz)"]
+when = "live"
+apply = "ti99.set_system"
+
 # ---- tasks
 [[task]]
 label = "Reset"
@@ -171,6 +186,16 @@ pick_dir = true
 label = "Remove cartridge"
 op = "ti99.cart_remove"
 closes_menu = true
+
+[[task]]
+group = "input"
+label = "Map buttons, pad 1"
+op = "menu.pad_map_1"
+
+[[task]]
+group = "input"
+label = "Map buttons, pad 2"
+op = "menu.pad_map_2"
 
 # ---- media: DSK1-3 (the disk controller), the cassette CS1, the cartridge
 [[media]]
@@ -280,6 +305,14 @@ ext = ".m99"
   op = "ti99.cart"
   bind = [ { arg = "path", file = true } ]
   closes_menu = true
+
+# ---- the USB pads: bit n of the 16 bit register of each player is buttons[n] (ti99_regs.v), ORed in the gateware with the C64 joystick of the same port.
+# Default map: the stick or D-pad, A fire; "Map buttons" can put fire on any other button
+[pad]
+output = "registers"
+regs = ["pad.pad1", "pad.pad2"]
+buttons = ["Up", "Down", "Left", "Right", "Fire"]
+default = ["up", "down", "left", "right", "face_bottom"]
 
 # ---- hotkeys (hk_defaults.h hk_typing): CTRL is a typing key on the TI, so the modifier is C= + CTRL, as for the other keyboard cores (T280 D5); then RESTORE menu, "+" / "-" volume,
 # R reset, J swap joystick ports, P picture mode. Keys as hotkeys.h: 0-63 = col * 8 + row, 64 = RESTORE, 255 = none

@@ -12,6 +12,7 @@
 #include "ti99_regs.h"
 #include "rtl_text.h"
 #include "ops_glue.h"
+#include "pad_api.h"
 extern const CoreDesc ti99_desc;           // cores.h lists the shared app's cores; the TI-99/4A is its own app (cores/ti99/app/lib)
 
 static std::string slurp(const std::string &rel)
@@ -78,9 +79,14 @@ int main()
     CHECK_EQ(d.video.reg_fb_base, TI99_FB_BASE); CHECK_EQ(d.video.reg_fb_stride, TI99_FB_STRIDE);
     CHECK_EQ(d.freeze.reg_status, TI99_STATUS); CHECK_EQ(d.freeze.mask, TI99_ST_HELD);
 
-    // what the menu has: five ROMs and the disk controller's two DSR halves (optional), four settings on bits of CFG, the tasks of the media,
+    // what the menu has: five ROMs and the disk controller's two DSR halves (optional), four settings on bits of CFG and two more, the tasks of the media and Map buttons,
     // six file types (.dsk, .tap, .wav, .bin, .rpk, .m99), five media rows (DSK1-3, Tape, Cartridge)
-    CHECK_EQ(d.nroms, 7); CHECK_EQ(d.nsettings, 4); CHECK_EQ(d.ntasks, 10); CHECK_EQ(d.nfiletypes, 6); CHECK_EQ(d.nmedia, 5);
+    CHECK_EQ(d.nroms, 7); CHECK_EQ(d.nsettings, 6); CHECK_EQ(d.ntasks, 12); CHECK_EQ(d.nfiletypes, 6); CHECK_EQ(d.nmedia, 5);
+    // v0.3.3 large core: "Pad map" and "Video system" appended (stored values of the first four keep their meaning), the USB pads in TI99_PAD1 / TI99_PAD2
+    CHECK_STR(d.settings[4].key, "Pad map"); CHECK_STR(d.settings[4].apply, "pad.set_map");
+    CHECK_STR(d.settings[5].key, "Video system"); CHECK_STR(d.settings[5].apply, "ti99.set_system"); CHECK_EQ(d.settings[5].def, 0);
+    CHECK(d.pad != 0 && d.pad->nbuttons == 5 && d.pad->reg[0] == TI99_PAD1 && d.pad->reg[1] == TI99_PAD2);
+    CHECK(has(core, "\\.joy1\\(joy1 \\| pad_q\\[4:0\\]\\)"));
     CHECK(!d.roms[5].required && !d.roms[6].required);
     CHECK_STR(d.settings[3].key, "Disk controller"); CHECK_EQ(d.settings[3].def, 1); CHECK_EQ(d.settings[3].bind->shift, 3);
     CHECK(has(core, "\\.enable_fdc\\(cfg_s2\\[3\\]\\)"));

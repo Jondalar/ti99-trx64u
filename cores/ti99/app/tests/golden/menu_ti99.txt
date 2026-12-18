@@ -26,8 +26,13 @@ area F5 TI-99/4A
     setting 32K RAM card = Off | On (default On, at next reset)
     setting CPU speed = Normal (3 MHz) | Fast (default Normal (3 MHz), live)
     setting Disk controller = Off | On (default On, at next reset)
-  tab 2 Input
+  tab 2 Video
+    setting Video system = NTSC (60 Hz) | PAL (50 Hz) (default NTSC (60 Hz), live)
+  tab 3 Input
     setting Joystick ports = Normal | Swapped (default Normal, live)
+    setting Pad map = Default | Custom (default Default, live)
+    task Map buttons, pad 1
+    task Map buttons, pad 2
 area F8 System (shifted)
   tab 1 System
     heading Actions
