@@ -6,7 +6,7 @@ c=$here/..
 out=${OUT:-$here/build}
 mkdir -p "$out"
 cd "$out"
-iverilog -g2005 -s tb_cartcore -o cartcore.vvp $(ls $c/rtl/src/*.v $c/rtl/src/*/*.v) $c/rtl/trx/*.v "$here/tb_cartcore.v"
+iverilog -g2005 -s tb_cartcore -o cartcore.vvp $(ls $c/rtl/src/*.v $c/rtl/src/*/*.v) $here/f18a_core_stub.v $c/rtl/trx/*.v "$here/tb_cartcore.v"
 vvp -n cartcore.vvp > cartcore.log
 grep -E "FAIL|PASS|fetched" cartcore.log
 grep -q "^PASS cartridge" cartcore.log
