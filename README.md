@@ -24,10 +24,32 @@ No ROM is in this repository or in the `.cor`. Put your own in `/cores/ti99/roms
 - Disk drives DSK1-DSK3: V9T9 `.dsk` images (90-360 KB), read and write; "Create blank TI disk".
 - Cassette CS1: plays `.tap` and `.wav`; `SAVE CS1` is recorded and "Tape: Save recording" writes a `.tap`.
 - Video system setting: NTSC (60 Hz, default) or PAL (50 Hz) on HDMI; the A/V port's menu is 60 Hz either way.
+- Video chip setting: the TMS9918A (default, as before) or the **F18A** (see below).
 - Joysticks: the C64U's two DB9 ports and USB pads (Xbox-style; "Pad map", "Map buttons" in the Input tab).
 
-Known limits: cartridges over 2 MB are refused; no GROM-emulating boards (`gromemu`), nothing written back to a cartridge's flash; no F18A;
-"CPU speed: Fast" breaks tape loading and saving.
+Known limits: cartridges over 2 MB are refused; no GROM-emulating boards (`gromemu`), nothing written back to a cartridge's flash; the F18A has the limits
+listed under "F18A" below; "CPU speed: Fast" breaks tape loading and saving.
+
+## F18A
+The F18A is Matthew Hagerty's enhanced replacement for the TMS9918A video chip. For you it means:
+- **A sharper picture.** The F18A draws its own 640x480 picture at 60 Hz (the TMS9918A's is 280x240); software written for the TMS9918A looks the same, drawn twice as large
+  inside a border. The Scale setting of the core menu works as for every core (Integer, Fit, Fill).
+- **Programs written for the F18A run.** Once a program unlocks the F18A's extra registers (it writes register 57 twice with a value from >1C to >1F; a program that does not stays in
+  TMS9918A mode) it gets the F18A's features: 64 palette entries of 12 bit, enhanced colour modes with 2, 4 and 8 colours per tile or
+  sprite, a second tile layer, scrolling, a bitmap layer, 30 text rows, 80 column text, up to 32 sprites on a line, and the GPU (a small TMS9900-like processor in the chip).
+- **Where it is.** Core menu, Settings, Video tab: **Video chip**, TMS9918A or F18A. The chip is chosen while the machine resets, so a change takes effect at the next
+  reset (Reset, Reload ROMs, loading a cartridge that resets). The TMS9918A stays the default. With it the machine does what 0.3.3 does (the TMS9918A's logic is the same
+  netlist, the F18A is held in reset). The F18A is in the bitstream whichever chip is chosen, and that costs 3,052 LUTs (17,731 to 20,783 of 32,600), 9 block RAM tiles (68 of 75, 7 left)
+  and the worst setup slack went from 0.137 to 0.160 ns (docs/f18a.md, section 6).
+- **Four sprites on a line until the program says otherwise.** As the TMS9918A does, the F18A shows four sprites on a line and sets the fifth-sprite flag until a program raises
+  the limit by writing register 30 (up to 32).
+- **Not supported.** The F18A's SPI flash is not there (its reads return zeros; the flash updater tools and anything that boots from that flash do not work); the
+  "simulated scan lines" option is off; the F18A keeps its own 59.97 Hz raster and does not follow the Video system setting (NTSC / PAL changes the HDMI rate only); the
+  F18A's own power-on banner (version text, top left) shows for about six seconds after every reset (the banner of the original, unchanged).
+- **Limits with the F18A.** The still picture of Freeze and of the overlay shows an old buffer of the picture ring (the SDK cannot be told which buffer the F18A's picture is in; docs/f18a.md section 8,
+  item 9). The A/V port shows the same 640x480 picture, fitted by the host's scan-out into its 224 or 272 rows. The core menu's report page shows the TMS9918A's VDP address, which does not move with the F18A.
+- **Not tried on a board.** The F18A is checked in simulation only (docs/f18a.md sections 6 to 9): the picture on a screen, the switch between the chips on the machine, Freeze and the A/V port are on the board test
+  list, `cores/ti99/docs/f18a-board-test.md`.
 
 ## Building
 This repository is an overlay, not a full checkout. You need a [TRX64U-MultiCore](https://github.com/Jondalar/TRX64U-MultiCore) checkout at tag
@@ -46,6 +68,6 @@ Tag `vX.Y.Z` = built and tested against host `X.Y.Z`.
 
 ## Credits and licence
 See [PROVENANCE.md](PROVENANCE.md) and [NOTICE](cores/ti99/rtl/NOTICE) (upstream URL and commit, changes, sha256 of every vendored file).
-The machine (`cores/ti99/rtl/src`) is zeldin's Mega99 under LGPL-3.0 (`cores/ti99/rtl/src/LICENSE-Mega99.txt`). The rest of the repository
+The machine (`cores/ti99/rtl/src`) is zeldin's Mega99 under LGPL-3.0 (`cores/ti99/rtl/src/LICENSE-Mega99.txt`). The F18A (`cores/ti99/rtl/src/f18a`) is Matthew Hagerty's, 3-Clause BSD (`cores/ti99/rtl/src/f18a/LICENSE-F18A.txt`; the text goes with every release, in its notes). The rest of the repository
 (the port, its app, the copy of the host's large-core files) is GPL-3.0-or-later ([LICENSE](LICENSE)), the host project's terms.
 No ROM is part of this repository: rights holders who see a problem with any part listed here, please contact us and we remove it.
