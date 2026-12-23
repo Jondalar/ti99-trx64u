@@ -122,6 +122,7 @@ module ti99_core (
     wire        vdp_clk_en, vdp_hsync, vdp_vsync, vdp_cburst, vdp_color_en, vdp_extvideo;
     wire [0:3]  vdp_color;
     wire [0:15] audio_out;
+    wire [15:0] tape_audio;
     wire        sys_reset_o, vga_clk_en, overlay_clk_en, clk_3mhz_en;
     wire        cs1, cs2, audio_gate, mag_out;
     wire [1:3]  drive_activity;
@@ -159,7 +160,6 @@ module ti99_core (
     );
     // the cassette deck (ti99_tape.v) answers at wishbone 0x7F0000-0x7F1FFF, which the mainboard does not decode
     wire [7:0]  tape_dat; wire tape_ack;
-    wire [15:0] tape_audio;
     ti99_tape tape (
         .clk(sys_clk), .reset(sys_rst), .ce3(clk_3mhz_en & ~hold), .cs1(cs1), .cs2(cs2), .mag_out(mag_out), .audio(tape_audio),
         .adr(m_adr[12:0]), .dat_i(m_dat), .we(m_we), .stb(m_stb & tape_sel), .dat_o(tape_dat), .ack(tape_ack)
